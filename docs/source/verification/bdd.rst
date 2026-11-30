@@ -9,19 +9,25 @@ Current API
 
 .. code-block:: python
 
+   import z3
    from aria.efmc.engines.bdd import BDDProver
    from aria.efmc.sts import TransitionSystem
 
-   sts = TransitionSystem(...)
+   x, x_p = z3.Bools("x x_p")
+   sts = TransitionSystem(
+       variables=[x], prime_variables=[x_p],
+       init=z3.Not(x), trans=(x_p == x), post=z3.Not(x),
+   )
    prover = BDDProver(sts, use_forward=True, max_iterations=1000)
    result = prover.solve()
 
 High-level behavior
 -------------------
 
-The prover supports forward and backward style reachability computations and is
-documented in the codebase as a BDD-oriented symbolic model-checking path within
-EFMC.
+The prover supports forward and backward reachability computations using Z3
+formulas. It enumerates models to compute successor and predecessor states;
+it does not currently construct or manipulate BDD data structures. Boolean and
+bit-vector state spaces are finite, but this enumeration can still be costly.
 
 Notes
 -----

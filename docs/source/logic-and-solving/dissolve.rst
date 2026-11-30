@@ -57,6 +57,7 @@ Programmatic usage
 
 .. code-block:: python
 
+   from pysat.formula import CNF
    from aria.bool.dissolve import Dissolve, DissolveConfig
    from aria.utils.types import SolverResult
 
@@ -65,7 +66,8 @@ Programmatic usage
        budget_strategy="luby",
    )
    solver = Dissolve(cfg)
-   result = solver.solve(cnf_clauses)
+   cnf = CNF(from_clauses=[[1, 2], [-1, 2]])
+   result = solver.solve(cnf)
 
    if result.result is SolverResult.SAT:
        print("Model:", result.model)

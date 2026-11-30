@@ -46,9 +46,11 @@ We can apply Skolemization to remove the :math:`\exists` quantifiers. After that
 instantiate the :math:`\forall` quantifiers with a finite set of ground terms.
 For example, :math:`\forall x: T\ A` becomes :math:`A[c_1/x] \land A[c_2/x] \land \ldots`.
 For finite domains (or when the chosen terms cover the domain) the resulting formula is
-equi-satisfiable and quantifier-free. For general theories this enumeration is only an
-under-approximation; ARIA's engines therefore drive instantiation with triggers or
-counterexamples (CEGIS/MBQI/E-matching) instead of enumerating all constants.
+equi-satisfiable and quantifier-free. For general theories a finite conjunction
+of instances is only an over-approximation of the universal formula: it may be
+satisfiable even when the universal formula is not. ARIA's engines therefore
+drive instantiation with triggers or counterexamples (CEGIS/MBQI/E-matching)
+instead of enumerating all constants.
 
 
 It is important to understand the differences between Skolemization and quantifier elimination:

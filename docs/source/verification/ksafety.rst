@@ -8,12 +8,15 @@ K-safety verification is a technique for verifying relational properties that re
 
 The k-safety engine in EFMC supports verification of various hyperproperties including:
 
-- **Non-Interference**: Ensures that low-security outputs do not depend on high-security inputs
+- **NonInterferenceProver**: Checks an equality implication between designated
+  high and low variables (see the limitation below)
 - **Determinism**: Ensures that identical inputs always produce identical outputs
 - **Symmetry**: Verifies that outputs are permuted according to input permutations
-- **Differential Privacy**: Ensures bounded change in outputs under bounded change in inputs
+- **Epsilon Sensitivity**: Checks bounded changes in numeric outputs under
+  bounded changes in inputs; this is a deterministic analogue, not a
+  probabilistic differential-privacy proof
 - **Program Equivalence**: Verifies that two program versions are functionally equivalent
-- **Refinement**: Verifies that one program refines another
+- **Refinement**: Uses the functional-equivalence encoding for two systems
 - **HyperLTL Properties**: Supports temporal hyperproperties using a bounded HyperLTL logic
 
 Architecture
@@ -86,14 +89,26 @@ Verification Methods
 --------------------
 
 **Bounded Model Checking (BMC)**
+
 - Unrolls transitions up to a bound B
-- Checks property at step B
-- Can find violations but cannot prove properties in general
+- Checks each bound from 0 through ``max_bound``, including the initial states
+- Returns ``is_unsafe`` for a violation and ``is_unknown`` when no violation
+  is found; a bounded search does not establish unbounded safety. This also
+  applies to the two-system equivalence and refinement checkers.
 
 **K-Induction**
-- Base case: Property holds for initial states
-- Inductive step: If property holds for steps < k, it holds at step k
-- Can prove properties for all executions
+
+- Base case: Check all reachable prefixes from step 0 through the induction
+  depth, including paths that terminate before that depth
+- Inductive step: If the property holds for the preceding states in an
+  arbitrary path, it holds in the next state
+- Returns ``is_safe`` only when both checks succeed. Failure of the inductive
+  step alone returns ``is_unknown`` because its model may be unreachable.
+- ``k`` is the number of traces. ``max_bound`` also controls the maximum
+  induction depth; the two values are independent.
+
+The two-system ``EquivalenceProver`` and ``RefinementProver`` currently support
+only BMC. ``HyperLTLProver`` also supports only BMC.
 
 Properties
 ----------
@@ -101,9 +116,16 @@ Properties
 Non-Interference
 ~~~~~~~~~~~~~~~~
 
-Ensures that low-security outputs do not depend on high-security inputs:
+The current ``verify_non_interference`` implementation checks the following
+implication at each explored state:
 
 ∀t₁, t₂. (high₁ = high₂) → (low₁ = low₂)
+
+This is the implemented relation, not the standard security guarantee that
+equal public inputs yield equal public observations despite differing secret
+inputs. In particular, a program that copies ``high`` to ``low`` can satisfy
+this implication. Do not interpret a successful check as a proof of standard
+non-interference.
 
 Determinism
 ~~~~~~~~~~~
@@ -119,19 +141,30 @@ Verifies that outputs are permuted according to input permutations:
 
 ∀t₁, t₂. perm_in(inputs₁) = inputs₂ → perm_out(outputs₁) = outputs₂
 
-Differential Privacy
-~~~~~~~~~~~~~~~~~~~~
+Epsilon Sensitivity
+~~~~~~~~~~~~~~~~~~~
 
 Ensures bounded change in outputs under bounded change in inputs:
 
 ``∀t₁, t₂. |inputs₁ - inputs₂| ≤ δ → |outputs₁ - outputs₂| ≤ ε``
 
+``DifferentialPrivacyProver.verify_epsilon_sensitivity`` supports integer and
+real variables. It encodes a deterministic distance bound and does not model
+output distributions or prove probabilistic differential privacy.
+
 Program Equivalence
 ~~~~~~~~~~~~~~~~~~~
 
-Verifies functional equivalence between two program versions:
+Checks output equality under matched inputs between two systems, up to the
+configured bound:
 
 ∀t₁, t₂. (inputs₁ = inputs₂) → (outputs₁ = outputs₂)
+
+``inputs_equal_all_steps=True`` requires input equality at every step;
+``False`` requires it only initially. Outputs are compared at each explored
+bound. ``RefinementProver`` uses the same equality relation with inputs matched
+at every step; it does not encode general trace inclusion for nondeterministic
+specifications.
 
 Related Work
 ------------

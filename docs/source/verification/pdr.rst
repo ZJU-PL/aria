@@ -46,10 +46,15 @@ Programmatic usage
 
 .. code-block:: python
 
+   import z3
    from aria.efmc.engines.pdr import PDRProver
    from aria.efmc.sts import TransitionSystem
 
-   sts = TransitionSystem(...)
+   x, x_p = z3.Ints("x x_p")
+   sts = TransitionSystem(
+       variables=[x], prime_variables=[x_p],
+       init=(x == 0), trans=(x_p == x + 1), post=(x >= 0),
+   )
    prover = PDRProver(sts)
    prover.set_verbose(True)
    result = prover.solve(timeout=60)

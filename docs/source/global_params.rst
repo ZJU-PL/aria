@@ -131,7 +131,7 @@ The module also exposes uppercase module-level constants with the same values:
    * - ``set_solver_path(name, path)``
      - Set custom solver path
    * - ``get_smt_solvers_config()``
-     - Get full solver configuration dictionary
+     - Get a snapshot for Z3, CVC5, and MathSAT (availability, path, arguments)
 
 **Solver Discovery Logic:**
 
@@ -217,7 +217,14 @@ The module is imported in **23 files** across the project, with common use cases
    from aria.utils.global_params import SMT_SOLVERS_PATH
 
    z3_config = SMT_SOLVERS_PATH["z3"]
-   solver_bin = z3_config["path"] + " " + z3_config["args"]
+   if z3_config["available"]:
+       solver_bin = z3_config["path"] + " " + z3_config["args"]
+
+``SMT_SOLVERS_PATH`` is created at import time. After
+``global_config.set_solver_path(...)``, use ``get_solver_path(...)`` or call
+``get_smt_solvers_config()`` again to read the updated configuration; the
+exported dictionary is not refreshed automatically. The setter checks that
+the path exists, but does not validate executable permissions or run the file.
 
 **Used in**: pcdclt/solver.py, pcdclt/eval_smt.py, pcdclt/tests/test_solver.py, pcdclt/tests/test_process_cleanup.py
 
@@ -394,10 +401,12 @@ Integration Points
 
 The module serves as the **central hub** for:
 
-1. **Solver Orchestration**: All external solver invocations route through this module
+1. **Solver Orchestration**: Shared path discovery for the integrations listed above;
+   some other tools manage their own executable paths
 2. **Path Resolution**: Standardizes project-wide path references
 3. **Feature Testing**: Test files check solver availability before running
-4. **Parallel Processing**: Used in multi-process contexts (singleton ensures consistency)
+4. **Parallel Processing**: Each process has its own singleton; custom path
+   changes are not automatically synchronized between processes
 
 Key Features
 ------------

@@ -67,15 +67,18 @@ The danger invariant prover is primarily used programmatically:
    import z3
    
    # Create transition system
-   sts = TransitionSystem(...)
+   x, x_p = z3.Ints("x x_p")
+   sts = TransitionSystem(
+       variables=[x], prime_variables=[x_p],
+       init=(x == 101), trans=(x_p == x + 1), post=(x < 200),
+   )
    
    # Create prover
    prover = DangerInvariantProver(sts)
    
    # Define danger invariant and ranking function
-   x = sts.variables[0]
-   danger_inv = x > 100  # Example danger invariant
-   ranking_func = 200 - x  # Example ranking function
+   danger_inv = z3.And(x > 100, x <= 200)
+   ranking_func = 201 - x  # Positive throughout the danger invariant
    guard = x < 200  # Optional loop guard
    
    # Verify the danger invariant

@@ -23,12 +23,17 @@ Programmatic usage
 
 .. code-block:: python
 
+   import z3
    from aria.efmc.engines.predabs import PredicateAbstractionProver
    from aria.efmc.sts import TransitionSystem
 
-   sts = TransitionSystem(...)
+   x, x_p = z3.Ints("x x_p")
+   sts = TransitionSystem(
+       variables=[x], prime_variables=[x_p],
+       init=(x == 0), trans=(x_p == x + 1), post=(x >= 0),
+   )
    prover = PredicateAbstractionProver(sts)
-   prover.set_predicates(predicates)  # Z3 formulas over sts.variables
+   prover.set_predicates([x >= 0])  # Z3 formulas over sts.variables
    result = prover.solve()
 
 Relationship to other docs

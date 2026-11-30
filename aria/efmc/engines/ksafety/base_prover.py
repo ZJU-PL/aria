@@ -259,6 +259,10 @@ class BaseKSafetyProver:
             model = solver_base.model()
             self.logger.info("K-induction base case violation found")
             return VerificationResult(False, None, model, is_unsafe=True)
+        if base_result == z3.unknown:
+            return VerificationResult(
+                False, None, None, is_unknown=True, timed_out=True
+            )
 
         # Check inductive step
         solver_ind = z3.Solver()
@@ -271,16 +275,23 @@ class BaseKSafetyProver:
             self.logger.info("K-induction successful with k=%s", k_bound)
             return VerificationResult(True, None)
         if inductive_result == z3.sat:
-            model = solver_ind.model()
-            self.logger.info("K-induction inductive step violation found")
-            return VerificationResult(False, None, model, is_unsafe=True)
+            # The inductive step starts from arbitrary states, so a model
+            # need not be reachable from init and is not a program bug.
+            self.logger.info("Property is not inductive with k=%s", k_bound)
+            return VerificationResult(False, None, None, is_unknown=True)
         self.logger.warning("K-induction result unknown")
         return VerificationResult(False, None, None, is_unknown=True, timed_out=True)
 
     def _create_k_induction_base_case(self, k_bound: int) -> z3.ExprRef:
         """Create the base case for k-induction."""
-        # Base case is exactly the unrolled safety property up to k_bound
-        return self.create_unrolled_k_safety_formula(k_bound)
+        # Check every prefix independently, including the initial state.
+        # A shorter violating path may not extend to k_bound (dead ends).
+        return z3.And(
+            *[
+                self.create_unrolled_k_safety_formula(bound)
+                for bound in range(k_bound + 1)
+            ]
+        )
 
     def _create_k_induction_inductive_step(self, k_bound: int) -> z3.ExprRef:
         """Create the inductive step for k-induction.
@@ -331,25 +342,25 @@ class BaseKSafetyProver:
 
         # Try different verification methods
         if self.verification_method == "bounded_model_checking":
-            for bound in range(1, self.max_bound + 1):
+            for bound in range(self.max_bound + 1):
                 if timeout and (time.time() - start_time > timeout):
                     return VerificationResult(
                         False, None, None, is_unknown=True, timed_out=True
                     )
 
                 result = self.bounded_model_checking(bound)
-                if result.is_safe or result.is_unsafe:
+                if result.is_safe or result.is_unsafe or result.timed_out:
                     return result
 
         if self.verification_method == "k_induction" and self.use_induction:
-            for k_bound in range(1, min(self.k, self.max_bound) + 1):
+            for k_bound in range(1, self.max_bound + 1):
                 if timeout and (time.time() - start_time > timeout):
                     return VerificationResult(
                         False, None, None, is_unknown=True, timed_out=True
                     )
 
                 result = self.k_induction(k_bound)
-                if result.is_safe or result.is_unsafe:
+                if result.is_safe or result.is_unsafe or result.timed_out:
                     return result
 
         # If we reach here, we couldn't determine the result

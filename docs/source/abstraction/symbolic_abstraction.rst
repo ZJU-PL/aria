@@ -11,8 +11,9 @@ background with the verification-oriented `efmc --engine symabs` workflow.
 
 The key idea is to transform a concrete logical formula into an abstract representation
 that captures the essential behavior while being more amenable to automated analysis.
-This abstraction preserves important properties (like satisfiability) while discarding
-unnecessary details that would make analysis computationally expensive.
+Every concrete state satisfies the abstract formula. The abstract formula may
+also admit spurious states, so its satisfiability alone does not establish
+that the concrete formula is satisfiable.
 
 
 
@@ -70,10 +71,16 @@ Programmatic usage:
 
 .. code-block:: python
 
+   import z3
    from aria.efmc.engines.symabs import SymbolicAbstractionProver
    from aria.efmc.sts import TransitionSystem
 
-   sts = TransitionSystem(...)
+   x, x_p = z3.Ints("x x_p")
+   sts = TransitionSystem(
+       variables=[x], prime_variables=[x_p],
+       init=(x == 0), trans=(x_p == z3.If(x < 3, x + 1, x)),
+       post=z3.And(x >= 0, x <= 3),
+   )
    prover = SymbolicAbstractionProver(sts)
    prover.domain = "interval"
    result = prover.solve()
@@ -117,7 +124,10 @@ Concretization and Abstraction
 
 - **Concretization** (γ̂): Maps abstract elements to concrete formulas
 - **Abstraction**: Maps concrete formulas to abstract elements
-- **Galois Connection**: The pair (α, γ̂) forms a Galois connection if α(γ̂(α̂)) = α̂
+- **Galois Connection**: Abstraction and concretization satisfy
+  :math:`\alpha(C) \sqsubseteq a \iff C \subseteq \gamma(a)`, where ``C`` is a
+  concrete state set and ``a`` is an abstract element. The stronger identity
+  :math:`\alpha(\gamma(a)) = a` characterizes a Galois insertion.
 
 Precision Metrics
 ~~~~~~~~~~~~~~~~~
@@ -403,14 +413,17 @@ OMT-based Abstraction
 
 .. code-block:: python
 
+   import z3
    from aria.symabs.omt_symabs.lira_symbolic_abstraction import LIRASymbolicAbstraction
    from aria.symabs.omt_symabs.omt_engines import OMTEngineType
 
    # Create symbolic abstraction engine
    symabs = LIRASymbolicAbstraction()
 
-   # Load formula from file
-   symabs.init_from_file('example.smt2')
+   # Initialize both the abstraction and its OMT engine
+   x, y = z3.Ints("x y")
+   symabs.init_from_fml(z3.And(x >= 0, x <= 10, x + y == 15))
+   # For a file-based workflow, use init_from_file with an existing SMT2 file.
 
    # Set OMT engine type
    symabs.set_omt_engine_type(OMTEngineType.Z3OPT)

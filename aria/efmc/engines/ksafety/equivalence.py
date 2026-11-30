@@ -144,7 +144,9 @@ class EquivalenceProver(BaseKSafetyProver):
         if res == z3.sat:
             return VerificationResult(False, None, solver.model(), is_unsafe=True)
         if res == z3.unsat:
-            return VerificationResult(True, None)
+            # Matching outputs at this bound do not prove equivalence for
+            # all executions or for later bounds.
+            return VerificationResult(False, None, None, is_unknown=True)
         return VerificationResult(False, None, None, is_unknown=True, timed_out=True)
 
     def verify_functional_equivalence(
@@ -156,11 +158,11 @@ class EquivalenceProver(BaseKSafetyProver):
         """Verify functional equivalence between two systems."""
         self.logger.info("Verifying functional equivalence between two systems")
         if self.verification_method == "bounded_model_checking":
-            for b in range(1, self.max_bound + 1):
+            for b in range(self.max_bound + 1):
                 result = self._bmc_two_systems(
                     b, input_vars, output_vars, inputs_equal_all_steps
                 )
-                if result.is_safe or result.is_unsafe:
+                if result.is_unsafe or result.timed_out:
                     return result
             return VerificationResult(False, None, None, is_unknown=True)
         # Only BMC supported for two-system equivalence in this version

@@ -60,11 +60,16 @@ The QI prover can be used as follows:
 
 .. code-block:: python
 
+    import z3
     from aria.efmc.engines.qi import QuantifierInstantiationProver
     from aria.efmc.sts import TransitionSystem
 
     # Create transition system
-    sts = TransitionSystem(...)
+    x, x_p = z3.Ints("x x_p")
+    sts = TransitionSystem(
+        variables=[x], prime_variables=[x_p],
+        init=(x == 0), trans=(x_p == x + 1), post=(x >= 0),
+    )
 
     # Create QI prover with MBQI strategy
     prover = QuantifierInstantiationProver(
